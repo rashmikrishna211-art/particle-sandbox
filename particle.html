@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gravity &amp; Particle Sandbox</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #141312;
+      color: #f4efe6;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+
+    #stage {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: crosshair;
+    }
+
+    .hud {
+      position: fixed;
+      z-index: 10;
+      background: rgba(28, 26, 24, 0.78);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(244, 239, 230, 0.16);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+    }
+
+    .top-bar {
+      top: 14px;
+      left: 14px;
+      right: 14px;
+      border-radius: 14px;
+      padding: 10px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #d95d39;
+    }
+
+    .metrics {
+      display: flex;
+      gap: 16px;
+      font-size: 0.85rem;
+      color: #d6cfc2;
+    }
+
+    .metrics strong {
+      color: #f4efe6;
+    }
+
+    .bottom-bar {
+      bottom: 14px;
+      left: 14px;
+      right: 14px;
+      border-radius: 18px;
+      padding: 12px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .tool-group, .param-group, .preset-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .pill {
+      background: #24211e;
+      color: #f4efe6;
+      border: 1px solid rgba(244, 239, 230, 0.2);
+      border-radius: 999px;
+      padding: 6px 13px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .pill:hover {
+      border-color: #e09f3e;
+    }
+
+    .pill.active {
+      background: #d95d39;
+      border-color: #d95d39;
+      color: #fffaf2;
+    }
+
+    .pill.accent {
+      background: #e09f3e;
+      border-color: #e09f3e;
+      color: #141312;
+    }
+
+    .pill.warn {
+      border-color: rgba(217, 93, 57, 0.55);
+      color: #f3a68f;
+    }
+
+    .control {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.84rem;
+      color: #d6cfc2;
+      padding: 4px 10px;
+      background: #24211e;
+      border-radius: 999px;
+      border: 1px solid rgba(244, 239, 230, 0.14);
+    }
+
+    .control input[type="range"] {
+      accent-color: #d95d39;
+      cursor: pointer;
+    }
+
+    input[type="text"], select {
+      background: #24211e;
+      color: #f4efe6;
+      border: 1px solid rgba(244, 239, 230, 0.2);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 0.84rem;
+      outline: none;
+    }
+
+    input[type="text"]:focus, select:focus {
+      border-color: #e09f3e;
+    }
+
+    .toast {
+      position: fixed;
+      top: 66px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 12;
+      background: rgba(28, 26, 24, 0.9);
+      border: 1px solid rgba(224, 159, 62, 0.45);
+      color: #f4efe6;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="stage"></canvas>
+
+  <header class="hud top-bar">
+    <div class="brand">
+      <span class="dot"></span>
+      <span>Particle Sandbox</span>
+    </div>
+    <div class="metrics">
+      <span>Particles: <strong id="countVal">0</strong></span>
+      <span>Wells: <strong id="wellVal">0</strong></span>
+      <span>FPS: <strong id="fpsVal">60</strong></span>
+    </div>
+  </header>
+
+  <section class="hud bottom-bar">
+    <div class="tool-group" id="toolGroup">
+      <button type="button" class="pill active" data-tool="orb">Orb</button>
+      <button type="button" class="pill" data-tool="sand">Sand</button>
+      <button type="button" class="pill" data-tool="well">Gravity Well</button>
+      <button type="button" class="pill" data-tool="repulsor">Repulsor</button>
+      <button type="button" class="pill" data-tool="explode">Explosion</button>
+    </div>
+
+    <div class="param-group">
+      <label class="control">
+        <span>Gravity</span>
+        <input type="range" id="gravitySlider" min="-0.4" max="0.6" step="0.02" value="0.18" />
+        <strong id="gravityVal">0.18</strong>
+      </label>
+      <button type="button" class="pill toggle" id="windBtn">Wind: Off</button>
+      <button type="button" class="pill warn" id="clearBtn">Clear</button>
+    </div>
+
+    <div class="preset-group">
+      <input type="text" id="presetName" placeholder="Preset name" maxlength="60" />
+      <button type="button" class="pill accent" id="saveBtn">Save</button>
+      <select id="presetSelect"><option value="">Saved presets</option></select>
+      <button type="button" class="pill" id="loadBtn">Load</button>
+      <button type="button" class="pill warn" id="deleteBtn">Delete</button>
+    </div>
+  </section>
+
+  <div class="toast" id="toast">Click or drag on the canvas to spawn particles.</div>
+
+  <script>
+    class PhysicsWorld {
+      constructor(width, height) {
+        this.width = width;
+        this.height = height;
+        this.gravity = 0.18;
+        this.windOn = false;
+        this.particles = [];
+        this.attractors = [];
+        this.peakParticles = 0;
+      }
+
+      resize(width, height) {
+        this.width = width;
+        this.height = height;
+      }
+
+      clear() {
+        this.particles = [];
+        this.attractors = [];
+      }
+
+      spawnParticle(x, y, kind = "orb", vx = null, vy = null) {
+        if (this.particles.length > 450) {
+          this.particles.shift();
+        }
+        const palette = kind === "sand"
+          ? ["#e09f3e", "#d4a373", "#c97a4b"]
+          : ["#f4efe6", "#d95d39", "#e09f3e"];
+        this.particles.push({
+          x,
+          y,
+          vx: vx !== null ? vx : (Math.random() - 0.5) * 3,
+          vy: vy !== null ? vy : (Math.random() - 0.5) * 3,
+          r: kind === "sand" ? 3 : 5.5,
+          mass: kind === "sand" ? 0.8 : 1.4,
+          kind,
+          color: palette[Math.floor(Math.random() * palette.length)],
+          trail: []
+        });
+        if (this.particles.length > this.peakParticles) {
+          this.peakParticles = this.particles.length;
+        }
+      }
+
+      addAttractor(x, y, strength) {
+        if (this.attractors.length >= 12) this.attractors.shift();
+        this.attractors.push({ x, y, strength });
+      }
+
+      explode(x, y) {
+        for (let i = 0; i < 36; i++) {
+          const angle = (Math.PI * 2 * i) / 36 + (Math.random() - 0.5) * 0.2;
+          const speed = 3 + Math.random() * 6;
+          this.spawnParticle(x, y, "orb", Math.cos(angle) * speed, Math.sin(angle) * speed);
+        }
+        for (const p of this.particles) {
+          const dx = p.x - x;
+          const dy = p.y - y;
+          const dist = Math.hypot(dx, dy) || 1;
+          if (dist < 220) {
+            const push = (1 - dist / 220) * 9;
+            p.vx += (dx / dist) * push;
+            p.vy += (dy / dist) * push;
+          }
+        }
+      }
+
+      step(dt) {
+        const scale = Math.min((dt || 16.67) / 16.67, 2);
+        const windX = this.windOn ? 0.14 : 0;
+
+        for (const p of this.particles) {
+          p.trail.push({ x: p.x, y: p.y });
+          if (p.trail.length > 7) p.trail.shift();
+
+          p.vx += windX * scale;
+          p.vy += this.gravity * p.mass * scale;
+
+          for (const a of this.attractors) {
+            const dx = a.x - p.x;
+            const dy = a.y - p.y;
+            const dSq = Math.max(dx * dx + dy * dy, 900);
+            const dist = Math.sqrt(dSq);
+            if (dist < 420) {
+              const force = (a.strength * 140) / dSq;
+              p.vx += (dx / dist) * force * scale;
+              p.vy += (dy / dist) * force * scale;
+            }
+          }
+
+          const damping = p.kind === "sand" ? 0.985 : 0.994;
+          p.vx *= damping;
+          p.vy *= damping;
+
+          p.x += p.vx * scale;
+          p.y += p.vy * scale;
+
+          if (p.x - p.r < 0) { p.x = p.r; p.vx *= -0.75; }
+          if (p.x + p.r > this.width) { p.x = this.width - p.r; p.vx *= -0.75; }
+          if (p.y - p.r < 0) { p.y = p.r; p.vy *= -0.75; }
+          if (p.y + p.r > this.height) {
+            p.y = this.height - p.r;
+            p.vy *= p.kind === "sand" ? -0.25 : -0.72;
+            p.vx *= p.kind === "sand" ? 0.85 : 0.96;
+          }
+        }
+
+        const len = this.particles.length;
+        for (let i = 0; i < len; i++) {
+          const a = this.particles[i];
+          for (let j = i + 1; j < Math.min(i + 20, len); j++) {
+            const b = this.particles[j];
+            const dx = b.x - a.x;
+            const dy = b.y - a.y;
+            const minDist = a.r + b.r;
+            const dSq = dx * dx + dy * dy;
+            if (dSq > 0 && dSq < minDist * minDist) {
+              const dist = Math.sqrt(dSq);
+              const overlap = (minDist - dist) * 0.35;
+              const nx = dx / dist;
+              const ny = dy / dist;
+              a.x -= nx * overlap;
+              a.y -= ny * overlap;
+              b.x += nx * overlap;
+              b.y += ny * overlap;
+            }
+          }
+        }
+      }
+
+      toSnapshot() {
+        return {
+          gravity: this.gravity,
+          windOn: this.windOn,
+          attractors: this.attractors,
+          particles: this.particles.slice(0, 350).map(p => ({
+            x: Math.round(p.x),
+            y: Math.round(p.y),
+            vx: Number(p.vx.toFixed(2)),
+            vy: Number(p.vy.toFixed(2)),
+            kind: p.kind,
+            color: p.color
+          }))
+        };
+      }
+
+      fromSnapshot(snap) {
+        this.clear();
+        if (typeof snap.gravity === "number") this.gravity = snap.gravity;
+        this.windOn = Boolean(snap.windOn);
+        for (const a of (snap.attractors || [])) {
+          this.addAttractor(a.x, a.y, a.strength);
+        }
+        for (const p of (snap.particles || [])) {
+          this.spawnParticle(p.x, p.y, p.kind || "orb", p.vx || 0, p.vy || 0);
+          this.particles[this.particles.length - 1].color = p.color || "#f4efe6";
+        }
+      }
+    }
+
+    class CanvasRenderer {
+      constructor(canvas) {
+        this.canvas = canvas;
+        this.ctx = canvas.getContext("2d");
+      }
+
+      resize(width, height) {
+        this.canvas.width = width;
+        this.canvas.height = height;
+      }
+
+      render(world) {
+        const ctx = this.ctx;
+	ctx.globalAlpha = 1;
+        ctx.fillStyle = "rgba(20, 19, 18, 0.28)";
+        ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+
+        for (const a of world.attractors) {
+          const isWell = a.strength > 0;
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(a.x, a.y, 16, 0, Math.PI * 2);
+          ctx.strokeStyle = isWell ? "#e09f3e" : "#d95d39";
+          ctx.lineWidth = 2;
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.arc(a.x, a.y, 4, 0, Math.PI * 2);
+          ctx.fillStyle = isWell ? "#e09f3e" : "#d95d39";
+          ctx.fill();
+          ctx.restore();
+        }
+
+        for (const p of world.particles) {
+          if (p.trail.length > 1) {
+            ctx.beginPath();
+            ctx.moveTo(p.trail[0].x, p.trail[0].y);
+            for (let i = 1; i < p.trail.length; i++) {
+              ctx.lineTo(p.trail[i].x, p.trail[i].y);
+            }
+            ctx.strokeStyle = p.color;
+            ctx.globalAlpha = 0.35;
+            ctx.lineWidth = Math.max(1.5, p.r * 0.7);
+            ctx.stroke();
+            ctx.globalAlpha = 1;
+          }
+
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fillStyle = p.color;
+          ctx.fill();
+        }
+      }
+    }
+
+    (() => {
+      const canvas = document.getElementById("stage");
+      const world = new PhysicsWorld(window.innerWidth, window.innerHeight);
+      const renderer = new CanvasRenderer(canvas);
+
+      let tool = "orb";
+      let pointerDown = false;
+      let lastTime = performance.now();
+      let frameCount = 0;
+      let fpsTimer = 0;
+
+      const countEl = document.getElementById("countVal");
+      const wellEl = document.getElementById("wellVal");
+      const fpsEl = document.getElementById("fpsVal");
+      const gravSlider = document.getElementById("gravitySlider");
+      const gravVal = document.getElementById("gravityVal");
+      const windBtn = document.getElementById("windBtn");
+      const toastEl = document.getElementById("toast");
+      const presetSelect = document.getElementById("presetSelect");
+
+      const notify = msg => { toastEl.textContent = msg; };
+
+      const syncSize = () => {
+        const w = Math.max(window.innerWidth, 1);
+        const h = Math.max(window.innerHeight, 1);
+        world.resize(w, h);
+        renderer.resize(w, h);
+      };
+      window.addEventListener("resize", syncSize);
+      syncSize();
+
+      document.querySelectorAll("#toolGroup .pill").forEach(btn => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll("#toolGroup .pill").forEach(b => b.classList.remove("active"));
+          btn.classList.add("active");
+          tool = btn.dataset.tool;
+          notify("Tool selected: " + btn.textContent);
+        });
+      });
+
+      gravSlider.addEventListener("input", () => {
+        world.gravity = parseFloat(gravSlider.value);
+        gravVal.textContent = world.gravity.toFixed(2);
+      });
+
+      windBtn.addEventListener("click", () => {
+        world.windOn = !world.windOn;
+        windBtn.textContent = world.windOn ? "Wind: On" : "Wind: Off";
+        windBtn.classList.toggle("active", world.windOn);
+      });
+
+      document.getElementById("clearBtn").addEventListener("click", () => {
+        world.clear();
+        notify("Canvas cleared.");
+      });
+
+      const applyAtPointer = (e, initialClick = false) => {
+        const rect = canvas.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+        if (tool === "orb" || tool === "sand") {
+          world.spawnParticle(x, y, tool);
+        } else if (tool === "well" && initialClick) {
+          world.addAttractor(x, y, 1.4);
+          notify("Gravity well placed.");
+        } else if (tool === "repulsor" && initialClick) {
+          world.addAttractor(x, y, -1.4);
+          notify("Repulsor placed.");
+        } else if (tool === "explode" && initialClick) {
+          world.explode(x, y);
+          notify("Explosion triggered.");
+        }
+      };
+
+      canvas.addEventListener("pointerdown", e => {
+        pointerDown = true;
+        applyAtPointer(e, true);
+      });
+      canvas.addEventListener("pointermove", e => {
+        if (pointerDown && (tool === "orb" || tool === "sand")) {
+          applyAtPointer(e, false);
+        }
+      });
+      window.addEventListener("pointerup", () => { pointerDown = false; });
+
+      async function refreshPresets() {
+        try {
+          const res = await fetch("api/get_presets.php");
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          const data = await res.json();
+          presetSelect.innerHTML = '<option value="">Saved presets</option>';
+          for (const item of (data.presets || [])) {
+            const opt = document.createElement("option");
+            opt.value = item.id;
+            opt.textContent = `${item.name} (${item.peak_particles}p)`;
+            opt.dataset.snapshot = item.snapshot_json;
+            opt.dataset.gravity = item.gravity;
+            opt.dataset.wind = item.wind_on;
+            presetSelect.appendChild(opt);
+          }
+        } catch (_) {
+          notify("Running in offline/local canvas mode (presets API unavailable).");
+        }
+      }
+
+      document.getElementById("saveBtn").addEventListener("click", async () => {
+        const name = document.getElementById("presetName").value.trim() || "Lab Scene";
+        const snap = world.toSnapshot();
+        try {
+          const res = await fetch("api/save_preset.php", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              name,
+              gravity: world.gravity,
+              wind_on: world.windOn ? 1 : 0,
+              peak_particles: world.peakParticles,
+              snapshot_json: JSON.stringify(snap)
+            })
+          });
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          document.getElementById("presetName").value = "";
+          await refreshPresets();
+          notify(`Saved "${name}" to database.`);
+        } catch (_) {
+          notify("Could not save preset — check api/db.php and MySQL.");
+        }
+      });
+
+      document.getElementById("loadBtn").addEventListener("click", () => {
+        const opt = presetSelect.selectedOptions[0];
+        if (!opt || !opt.dataset.snapshot) return;
+        world.fromSnapshot(JSON.parse(opt.dataset.snapshot));
+        gravSlider.value = world.gravity;
+        gravVal.textContent = world.gravity.toFixed(2);
+        windBtn.textContent = world.windOn ? "Wind: On" : "Wind: Off";
+        windBtn.classList.toggle("active", world.windOn);
+        notify(`Loaded "${opt.textContent}".`);
+      });
+
+      document.getElementById("deleteBtn").addEventListener("click", async () => {
+        const id = presetSelect.value;
+        if (!id) return;
+        try {
+          const res = await fetch("api/delete_preset.php", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ id: Number(id) })
+          });
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          await refreshPresets();
+          notify("Preset deleted.");
+        } catch (_) {
+          notify("Could not delete preset.");
+        }
+      });
+
+      function loop(now) {
+        const dt = now - lastTime;
+        lastTime = now;
+        world.step(dt);
+        renderer.render(world);
+
+        countEl.textContent = world.particles.length;
+        wellEl.textContent = world.attractors.length;
+        frameCount++;
+        fpsTimer += dt;
+        if (fpsTimer >= 500) {
+          fpsEl.textContent = Math.max(1, Math.round((frameCount * 1000) / fpsTimer));
+          frameCount = 0;
+          fpsTimer = 0;
+        }
+        requestAnimationFrame(loop);
+      }
+
+      refreshPresets();
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
